@@ -39,24 +39,21 @@ in ten is not dependable, and saying so is more useful than hiding it.
 | | Mean MAE (20 largest cities) |
 |---|---|
 | Persistence | 17.81 |
-| One model trained per city | 18.99 |
-| **One model pooled across 116 cities** | **16.82** |
+| One model trained per city | 19.13 |
+| **One model pooled across 116 cities** | **16.81** |
 
-Pooled wins in **19 of 20 cities**. Per-city models beat persistence in only
-6 of 20 — individually, each city has too little history, and the models overfit.
+Pooled wins in **all 20 cities**. Per-city models beat persistence in only
+7 of 20 — individually each city has too little history, and the models overfit.
 Pooling trades city-specific tuning for far more data, and the trade is worth it.
-
-Across the whole panel the pooled model scores **20.49 MAE against persistence's
-21.74, winning 10 of 10 windows**.
 
 ### Skill grows with the forecast horizon
 
-| Horizon | Persistence | Model | Gain |
-|---|---|---|---|
-| 1 day | 19.66 | 18.48 | +6.0% |
-| 2 days | 24.97 | 22.31 | +10.7% |
-| 3 days | 27.54 | 24.05 | +12.7% |
-| 7 days | 31.70 | 26.63 | +16.0% |
+| Horizon | Gain over persistence |
+|---|---|
+| 1 day | +6.0% |
+| 2 days | +10.4% |
+| 3 days | +12.4% |
+| 7 days | +15.9% |
 
 Persistence is hardest to beat one day out, because tomorrow usually resembles
 today. Further ahead that assumption decays quickly while the model can still
@@ -67,10 +64,10 @@ use season and mean reversion.
 Twenty-five cities were removed from training entirely, not merely from the
 test window.
 
-| | n | Persistence | Model | Gain |
-|---|---|---|---|---|
-| Cities in training | 49,610 | 19.32 | 18.17 | +6.0% |
-| **Cities never seen** | 13,796 | 20.86 | 19.69 | **+5.6%** |
+| | Gain over persistence |
+|---|---|
+| Cities in training | +6.0% |
+| **Cities never seen** (13,796 rows, 25 cities) | **+5.7%** |
 
 The gain barely drops. A city that comes online with no history can be served
 by a model trained elsewhere.
@@ -82,18 +79,16 @@ An interval is only worth having if it means what it says.
 | | |
 |---|---|
 | Nominal interval | 80% |
-| **Actual coverage** | **81.2%** |
-| Mean width | 58.8 AQI points |
+| **Actual coverage** | **81.9%** |
+| Mean width | 50.2 AQI points |
 
 It also widens when the situation is genuinely less predictable, which is what
 an honest uncertainty estimate should do:
 
 | Yesterday's pollution | Interval width |
 |---|---|
-| Cleanest quarter | 27.3 |
-| Moderate | 41.6 |
-| Poor | 61.5 |
-| Worst quarter | 106.0 |
+| Cleanest quarter | 24 |
+| Worst quarter | 88 |
 
 ### Early warning for severe days
 
@@ -103,18 +98,29 @@ always predicting "no" would score well and warn nobody.
 
 | Predicting AQI > 200 tomorrow | Average precision |
 |---|---|
-| No-skill base rate | 0.087 |
-| Persistence | 0.507 |
-| **Model** | **0.786** (AUC 0.966) |
+| No-skill base rate | 0.093 |
+| Persistence | 0.570 |
+| **Model** | **0.870** (AUC 0.979) |
 
 The notebook prints a threshold table trading recall against false alarms.
 Choosing a row is a judgement about the cost of a missed warning versus the
 cost of crying wolf, and that argument is the real deliverable.
 
-### Weather
+### Weather is where the skill comes from
 
-Past AQI says where pollution is; weather says where it is going. Daily ERA5
-weather from Open-Meteo is attached in two modes:
+Past AQI says where pollution is; weather says where it is going. On the 30
+largest cities:
+
+| Features | Gain over persistence | Windows won |
+|---|---|---|
+| AQI history only | +5.1% | 10 / 10 |
+| **+ weather, lagged one day** | **+10.9%** | **10 / 10** |
+| + weather, perfect next-day forecast | +14.3% | 10 / 10 |
+
+Weather roughly doubles the gain, and 10 of the top 15 features by permutation
+importance are weather variables.
+
+The two modes:
 
 - **lagged** — yesterday's weather only. Assumes no forecast exists.
 - **forecast** — tomorrow's weather treated as known. A real forecaster does
@@ -125,11 +131,21 @@ A deployed system sits between the two.
 
 **Guarding against a fake result.** Adding columns changes how a gradient
 booster searches for splits, so a small apparent gain can appear from features
-carrying no information. In testing, deliberately randomised weather still
-"improved" MAE by 0.13 points on a single city. The notebook therefore runs a
-**shuffled-weather control**: the weather rows are shuffled, destroying the
-link to AQI while keeping the same columns, and the backtest is repeated. A
-gain only counts if real weather beats shuffled weather by a clear margin.
+carrying no information at all. In testing, deliberately randomised weather
+still "improved" MAE by 0.13 points on a single city.
+
+The notebook therefore runs a **shuffled-weather control**: the weather rows
+are shuffled, destroying the link to AQI while keeping the same columns and
+distributions, and the backtest is repeated.
+
+| | MAE |
+|---|---|
+| No weather | 19.29 |
+| Shuffled weather | 19.30 |
+| **Real weather** | **17.43** |
+
+Shuffled weather is marginally *worse* than no weather, while real weather is
+1.86 points better. The gain is genuine, not an artefact of adding columns.
 
 ## Data
 
