@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+panel.parquet
+weather.parquet
+coords.csv
